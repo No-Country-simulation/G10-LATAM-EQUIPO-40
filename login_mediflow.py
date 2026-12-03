@@ -3,7 +3,7 @@ MediFlow - Login v9 (ejemplo de diseño, sin conexión real, con layout a pantal
 
 Usa el menú nativo de Streamlit (⋮ arriba a la derecha): Settings (tema claro /
 oscuro / sistema), Print y Record a screencast. No fuerza colores, así que se
-adapta solo al tema que elija el usuario.
+adapta solo al tema que el usuario elija.
 
 Archivos necesarios:
     assets/mediflow_logo_insignia_animado.svg
@@ -43,7 +43,7 @@ TARJETA_RETRASO = 0.15     # cuándo empieza a aparecer la tarjeta del formulari
 TARJETA_DURACION = 0.8     # cuánto tarda la tarjeta en aparecer
 
 _ULTIMO_PANEL = 7          # nº de elementos animados del panel (del 2 al 7)
-_ULTIMO_FORM = 6           # nº de elementos animados del formulario
+_ULTIMO_FORM = 7           # nº de elementos animados del formulario (incluye botón invitado)
 FIN_CASCADA = max(
     PANEL_INICIO + PANEL_PASO * (_ULTIMO_PANEL - 2) + DURACION_APARICION,
     FORM_INICIO + FORM_PASO * _ULTIMO_FORM + DURACION_APARICION,
@@ -171,9 +171,15 @@ CSS = f"""
 {_FORM} {{ animation: aparecer {DURACION_APARICION}s ease-out both; }}
 {_DELAYS_FORM}
 
-/* Formulario: campos y botón más altos (sin cambiar el tamaño de letra) */
+/* Formulario: campos y botones más altos (sin cambiar el tamaño de letra) */
 [data-testid="stForm"] [data-baseweb="input"] {{ min-height: 3.6rem; }}
 [data-testid="stForm"] button {{ min-height: 3.8rem; }}
+
+/* Botón secundario dentro del formulario (Ingresar como Invitado) */
+[data-testid="stForm"] button[kind="secondary"] {{
+    background-color: transparent;
+    border: 1px solid rgba(128, 128, 128, 0.4);
+}}
 
 /* Pie de página */
 .pie {{ text-align: center; font-size: .8rem; opacity: .6; margin-top: 3rem; }}
@@ -226,6 +232,7 @@ def _estilos() -> None:
     css = CSS + ("" if not st.session_state.get("intro_hecha") else CSS_SIN_INTRO)
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
 
+
 # ──────────────────────────────────────────────────────────────
 # Vistas
 # ──────────────────────────────────────────────────────────────
@@ -246,7 +253,7 @@ def vista_login() -> None:
         st.caption(f"🟢 {MODELOS}")                                                        # 6
         st.caption(f"📦 OCI Buckets: {BUCKETS}")                                           # 7
 
-    # Derecha: una sola acción principal, centrada verticalmente respecto al panel
+    # Derecha: acciones principales centradas verticalmente respecto al panel
     with col_login:
         with st.form("form_login"):
             st.markdown("#### 🔐 Iniciar sesión")                                          # 1
@@ -257,10 +264,18 @@ def vista_login() -> None:
             enviar = st.form_submit_button(                                                # 6
                 "🚀 Ingresar a MediFlow", type="primary", use_container_width=True
             )
+            invitado = st.form_submit_button(                                              # 7
+                "👤 Ingresar como Invitado", type="secondary", use_container_width=True
+            )
 
         if st.button("← Volver al inicio",
                      key="volver_inicio", use_container_width=True):
             st.session_state.vista = "inicio"
+            st.rerun()
+
+        if invitado:
+            st.session_state.autenticado = True
+            st.session_state.usuario = "invitado"
             st.rerun()
 
         if enviar:
@@ -278,6 +293,7 @@ def vista_login() -> None:
         unsafe_allow_html=True,
     )
     st.session_state.intro_hecha = True
+
 
 def main() -> None:
     """Flujo: inicio (landing) -> login -> agente."""
