@@ -160,9 +160,24 @@ def _logo_b64() -> str | None:
     return base64.b64encode(svg.encode("utf-8")).decode()
 
 
-def logo_html() -> str:
-    # Emoji de respaldo como opción por defecto.
-    return '<span class="logo-fallback">🏥</span>'
+def bloque_logo_hero() -> str:
+    b64 = _logo_b64()
+    if b64 is None:
+        # Emoji de respaldo como opción por defecto.
+        visual = '<div class="logo-fallback">🏥</div>'
+    else:
+        visual = (
+            f'<img class="logo-hero" alt="Logo de MediFlow" '
+            f'src="data:image/svg+xml;base64,{b64}">'
+        )
+    return (
+        '<div class="hero-logo-stack rev d1">'
+        f"{visual}"
+        '<div class="bajo-logo">'
+        '<span class="chip chip-n">MediFlow · Agente Clínico Autónomo</span>'
+        "</div>"
+        "</div>"
+    )
 
 
 # ──────────────────────────────────────────────────────────────
@@ -225,8 +240,16 @@ html, [data-testid="stMain"], [data-testid="stAppViewContainer"] { scroll-behavi
     max-width: 56ch; margin: 0 0 1.6rem;
 }
 
+.hero-logo-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    gap: .35rem;
+}
 .logo-hero {
-    display: block; width: clamp(200px, 30vw, 440px); height: auto;
+    display: block; width: clamp(200px, 18vw, 440px); max-width: 100%; height: auto;
     aspect-ratio: 1 / 1; margin-inline: auto;
 }
 .logo-fallback {
@@ -234,7 +257,7 @@ html, [data-testid="stMain"], [data-testid="stAppViewContainer"] { scroll-behavi
     width: 160px; height: 160px; margin-inline: auto; border-radius: 32px; font-size: 4rem;
     background: rgba(128,128,128,.12); border: 1px solid rgba(128,128,128,.3);
 }
-.bajo-logo { text-align: center; margin-top: .4rem; }
+.bajo-logo { text-align: center; margin-top: 0; }
 
 /* Chips (tonos translúcidos: válidos en claro y oscuro) */
 .chip {
@@ -523,12 +546,7 @@ def vista_inicio() -> None:
             )
             st.html(f'<div class="rev d5">{_chips_destinos()}</div>')
         with col_logo:
-            st.markdown(logo_html(), unsafe_allow_html=True)
-            st.html(
-                '<div class="bajo-logo rev d1">'
-                '<span class="chip chip-n">MediFlow · Agente Clínico Autónomo</span>'
-                "</div>"
-            )
+            st.html(bloque_logo_hero())
 
     # Datos clave
     with st.container(border=True, key="datos"):
