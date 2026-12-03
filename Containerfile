@@ -26,4 +26,4 @@ ENV PATH="/app/.venv/bin:$PATH"
 
 EXPOSE 8501
 
-CMD ["streamlit", "run", "inicio_mediflow.py", "--server.address=0.0.0.0", "--server.port=8501"]
+CMD ["sh", "-c", "exec streamlit run inicio_mediflow.py --server.address=0.0.0.0 --server.port=${PORT:-8501}"]
