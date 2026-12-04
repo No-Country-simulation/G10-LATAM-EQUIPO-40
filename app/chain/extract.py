@@ -41,7 +41,7 @@ from app.security.pii import mask_nombre
 
 logger = logging.getLogger(__name__)
 
-MODELO_TEXTO = "command-a-plus-05-2026"
+MODELO_TEXTO = "command-a-03-2025"
 MODELO_VISION = "command-a-vision-07-2025"
 
 
@@ -58,9 +58,10 @@ def _get_llm(tiene_texto: bool):
         }
     }
 
-    # command-a-plus razona por defecto. La extracción es una tarea de copia
-    # literal: el razonamiento solo añade latencia y bloques "thinking" que no
-    # son JSON. El modelo de visión no soporta razonamiento.
+    # El modelo de texto no necesita razonamiento para extraer. La extracción
+    # es una tarea de copia literal: el razonamiento solo añade latencia y
+    # bloques "thinking" que no son JSON. El modelo de visión no soporta
+    # razonamiento.
     if tiene_texto:
         kwargs["thinking"] = {"type": "disabled"}
 
