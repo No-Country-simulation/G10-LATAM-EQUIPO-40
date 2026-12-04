@@ -44,7 +44,7 @@ def _guardar(ruta: str, contenido: bytes, content_type: str) -> str:
     try:
         client = _oci._get_client()
         client.put_object(
-            namespace_name=_oci._get_namespace(client),
+            namespace_name=_oci._get_namespace(),
             bucket_name=BUCKET_NAME,
             object_name=ruta,
             put_object_body=contenido,
@@ -71,7 +71,7 @@ def leer_objeto(ruta: str) -> bytes | None:
         try:
             client = _oci._get_client()
             resp = client.get_object(
-                namespace_name=_oci._get_namespace(client),
+                namespace_name=_oci._get_namespace(),
                 bucket_name=BUCKET_NAME,
                 object_name=ruta,
             )
@@ -90,7 +90,7 @@ def _listar(prefijo: str) -> dict[str, float]:
     if _oci._OCI_DISPONIBLE:
         try:
             client = _oci._get_client()
-            ns = _oci._get_namespace(client)
+            ns = _oci._get_namespace()
             inicio = None
             while True:
                 resp = client.list_objects(

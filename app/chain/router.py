@@ -80,11 +80,14 @@ def _score(estado: EstadoPipeline) -> float:
 
 
 def _norm(texto: str) -> str:
-    return "".join(
+    sin_tildes = "".join(
         c
         for c in unicodedata.normalize("NFKD", texto.lower())
         if not unicodedata.combining(c)
     )
+    # Los PDFs cortan las líneas a mitad de frase. Unificar los espacios evita
+    # que un salto de línea rompa la ventana de negación ("se descarta\nTEP").
+    return " ".join(sin_tildes.split())
 
 
 def _acortar(texto: str, n: int = _MAX_RESUMEN) -> str:

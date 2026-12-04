@@ -151,6 +151,32 @@ def test_no_alerta_por_terminos_negados(texto):
     assert d.destino == DestinoEnrutamiento.HISTORIA_CLINICA
 
 
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "Dímero D negativo; se descarta\ntromboembolismo pulmonar.",
+        "Cuadro compatible con neumonía; se descarta\n  tromboembolismo pulmonar.",
+    ],
+)
+def test_no_alerta_por_termino_negado_tras_salto_de_linea(texto):
+    """Regresión: un salto de línea del PDF no debe romper la negación."""
+    datos = DatosExtraidos(paciente=PACIENTE)
+    d = nodo_enrutar(
+        estado(TipoDocumento.HOJA_TRIAJE, NivelPrioridad.NORMAL, datos=datos, texto=texto)
+    ).decision
+    assert not d.revision_prioritaria
+    assert d.destino == DestinoEnrutamiento.HISTORIA_CLINICA
+
+
+def test_salto_de_linea_no_oculta_termino_afirmado():
+    datos = DatosExtraidos(paciente=PACIENTE)
+    texto = "Niega dolor torácico.\nTEP confirmado en angiotomografía."
+    d = nodo_enrutar(
+        estado(TipoDocumento.HOJA_TRIAJE, NivelPrioridad.NORMAL, datos=datos, texto=texto)
+    ).decision
+    assert d.revision_prioritaria
+
+
 def test_emergencia_de_prioridad_alta_se_guarda_en_urgentes():
     ruta = _ruta_objeto("T", DestinoEnrutamiento.COLA_EMERGENCIA.value, False)
     assert ruta == "procesados/urgentes/T.json"

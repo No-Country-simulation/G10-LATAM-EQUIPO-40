@@ -25,7 +25,7 @@
 
 Puedes acceder directamente a la interfaz de usuario desplegada aquí:
 
-### 👉 🌐 **[Abrir Aplicación - G10 LATAM](https://bring-knitting-champions-such.trycloudflare.com/)** 🌐 👈
+### 👉 🌐 **[Abrir Aplicación - G10 LATAM](https://g10-latam-equipo-40.onrender.com/)** 🌐 👈
 
 </div>
 
@@ -145,7 +145,7 @@ Al terminar cada documento, MediFlow envía un aviso con su ID, tipo, prioridad 
 
 #### Uso con buckets propios de Oracle Cloud Infrastructure
 
-Para usar tus propios buckets de OCI, genera las credenciales con:
+Puedes usar tus propios buckets de OCI para manejar los datos en la nube, de lo contrario el agente entra en modo simulado y hace todo de manera local. Sigue las instrucciones de .env.example o genera las credenciales de OCI con:
 
 ```bash
 oci setup config

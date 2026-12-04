@@ -23,7 +23,7 @@ from app.models.schemas import EstadoPipeline, ValidacionDocumento
 
 logger = logging.getLogger(__name__)
 
-MODELO_TEXTO = "command-a-plus-05-2026"
+MODELO_TEXTO = "command-a-03-2025"
 MODELO_VISION = "command-a-vision-07-2025"
 
 

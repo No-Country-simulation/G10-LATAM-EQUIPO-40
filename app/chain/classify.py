@@ -31,7 +31,7 @@ from app.models.schemas import Clasificacion, EstadoPipeline
 
 logger = logging.getLogger(__name__)
 
-MODELO_TEXTO = "command-a-plus-05-2026"
+MODELO_TEXTO = "command-a-03-2025"
 MODELO_VISION = "command-a-vision-07-2025"
 
 
@@ -49,9 +49,9 @@ def _get_llm(tiene_texto: bool):
         }
     }
 
-    # command-a-plus razona por defecto. En clasificación no lo necesitamos:
-    # añade latencia, consume tokens y devuelve bloques "thinking" que no son
-    # JSON. El modelo de visión no soporta razonamiento, así que no se envía.
+    # El modelo de texto no necesita razonamiento para clasificar. Se desactiva
+    # para evitar latencia y bloques "thinking" que no son JSON. El modelo de
+    # visión no soporta razonamiento, así que no se envía.
     if tiene_texto:
         kwargs["thinking"] = {"type": "disabled"}
 

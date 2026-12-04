@@ -15,12 +15,20 @@ Modo simulado: si OCI no está configurado, guarda localmente en ./oci_simulado/
 Variables de entorno:
     OCI_BUCKET_NAME   nombre del bucket (default: mediflow-documentos-clinicos)
     OCI_NAMESPACE     namespace de Object Storage (si vacío, se consulta a OCI)
-    OCI_REGION        región para modo local (ej. sa-bogota-1)
-    OCI_PASS_PHRASE   passphrase de la llave privada (modo local)
+    OCI_REGION        región de OCI (ej. sa-bogota-1)
+    OCI_USER          OCID del usuario
+    OCI_TENANCY       OCID del tenancy
+    OCI_FINGERPRINT   fingerprint de la API key
+    OCI_KEY_FILE      ruta a la llave privada .pem (alternativa a OCI_KEY_CONTENT)
+    OCI_KEY_CONTENT   contenido PEM de la llave privada (útil en despliegues)
+    OCI_PASS_PHRASE   passphrase de la llave privada (si está cifrada)
     OCI_FORCE_MODE    local | instance | simulated
-                      - local:     usa ~/.oci/config, sin sondear el metadata service
+                      - local:     usa las credenciales del .env, sin sondear el metadata service
                       - instance:  fuerza Instance Principals
                       - simulated: salta OCI por completo (cero espera, ideal en desarrollo)
+
+Las credenciales se toman de estas variables (archivo .env). Si no están completas,
+se usa ~/.oci/config como último recurso por compatibilidad.
 """
 
 from __future__ import annotations
@@ -80,6 +88,44 @@ def _esta_en_instancia_oci(timeout: float = 0.3) -> bool:
         return False
 
 
+def _config_desde_env() -> dict | None:
+    """
+    Construye la configuración de OCI a partir de variables de entorno (.env).
+
+    Devuelve None si faltan datos obligatorios, para permitir el fallback
+    a ~/.oci/config. La llave privada puede venir como ruta (OCI_KEY_FILE) o
+    como contenido PEM (OCI_KEY_CONTENT).
+    """
+    user = os.getenv("OCI_USER", "").strip()
+    tenancy = os.getenv("OCI_TENANCY", "").strip()
+    fingerprint = os.getenv("OCI_FINGERPRINT", "").strip()
+    region = os.getenv("OCI_REGION", "").strip()
+    key_content = os.getenv("OCI_KEY_CONTENT", "").strip()
+    key_file = os.getenv("OCI_KEY_FILE", "").strip()
+
+    if not all((user, tenancy, fingerprint, region)):
+        return None
+    if not (key_content or key_file):
+        return None
+
+    config = {
+        "user": user,
+        "tenancy": tenancy,
+        "fingerprint": fingerprint,
+        "region": region,
+    }
+    if key_content:
+        # Permite PEM en una sola línea con "\n" literales (Render, CI, etc.).
+        config["key_content"] = key_content.replace("\\n", "\n")
+    else:
+        config["key_file"] = key_file
+
+    pass_phrase = os.getenv("OCI_PASS_PHRASE", "")
+    if pass_phrase:
+        config["pass_phrase"] = pass_phrase
+    return config
+
+
 @lru_cache(maxsize=1)
 def _get_client():
     """
@@ -87,7 +133,8 @@ def _get_client():
 
     - OCI_FORCE_MODE=simulated -> None (sin sondeos ni credenciales).
     - En una instancia OCI     -> Instance Principals (sin credenciales en disco).
-    - En local / dev           -> ~/.oci/config.
+    - Credenciales en .env     -> OCI_USER/TENANCY/FINGERPRINT + llave.
+    - Si faltan en .env        -> ~/.oci/config (compatibilidad).
     - Sin SDK o sin credenciales -> None.
 
     El resultado (incluido None) se cachea con lru_cache, así que la detección
@@ -114,7 +161,21 @@ def _get_client():
                 f"[OCI] Instance Principals falló ({e}); probando config file…"
             )
 
-    # Modo local (o fallback si Instance Principals falló)
+    # Credenciales inyectadas por .env (prioridad sobre ~/.oci/config)
+    config = _config_desde_env()
+    if config is not None:
+        try:
+            logger.info("[OCI] Cliente con credenciales del .env")
+            return oci.object_storage.ObjectStorageClient(
+                config, timeout=OCI_CLIENT_TIMEOUT
+            )
+        except Exception as e:
+            logger.warning(
+                f"[OCI] Credenciales del .env inválidas ({e}); "
+                "probando ~/.oci/config…"
+            )
+
+    # Fallback: ~/.oci/config (compatibilidad con setups anteriores)
     try:
         config = oci.config.from_file()
         if OCI_REGION:
