@@ -18,10 +18,12 @@ COPY --from=build /app/.venv /app/.venv
 
 COPY --from=build /app/app /app/app
 
-COPY --from=build /app/main.py /app/streamlit_app.py /app/
+COPY --from=build /app/assets /app/assets
+
+COPY --from=build /app/main.py /app/streamlit_app.py /app/login_mediflow.py /app/inicio_mediflow.py /app/
 
 ENV PATH="/app/.venv/bin:$PATH"
 
 EXPOSE 8501
 
-CMD ["streamlit", "run", "streamlit_app.py", "--server.address=0.0.0.0", "--server.port=8501"]
+CMD ["sh", "-c", "exec streamlit run inicio_mediflow.py --server.address=0.0.0.0 --server.port=${PORT:-8501}"]
