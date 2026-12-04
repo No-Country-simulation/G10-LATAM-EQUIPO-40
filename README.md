@@ -145,7 +145,7 @@ Al terminar cada documento, MediFlow envía un aviso con su ID, tipo, prioridad 
 
 #### Uso con buckets propios de Oracle Cloud Infrastructure
 
-Para usar tus propios buckets de OCI, sigue las instrucciones de .env.example o genera las credenciales con:
+Puedes usar tus propios buckets de OCI para manejar los datos en la nube, de lo contrario el agente entra en modo simulado y hace todo de manera local. Sigue las instrucciones de .env.example o genera las credenciales de OCI con:
 
 ```bash
 oci setup config
