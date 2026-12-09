@@ -17,9 +17,12 @@ from enum import Enum
 
 import streamlit as st
 
+from app.models.enums import DestinoEnrutamiento
+from app.security.pii import RedactingFormatter
 from app.storage.revision import (
     leer_objeto,
     listar_pendientes,
+    ordenar_cola,
     registrar_revision,
 )
 from app.streamlit_bridge import procesar_archivo, procesar_texto
@@ -31,7 +34,9 @@ _log_app = logging.getLogger("app")
 if not _log_app.handlers:
     _h = logging.StreamHandler()
     _h.setFormatter(
-        logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
+        RedactingFormatter(
+            "%(asctime)s %(levelname)s %(name)s: %(message)s"
+        )
     )
     _log_app.addHandler(_h)
     _log_app.setLevel(logging.INFO)
@@ -112,6 +117,54 @@ def _txt(valor, usar_nombre: bool = False) -> str:
     return "—" if valor is None else str(valor)
 
 
+def _es_rechazo(resultado: dict) -> bool:
+    """True si el pipeline rechazó el archivo por no ser médico."""
+    destino = (resultado.get("decision") or {}).get("destino")
+    valor = getattr(destino, "value", destino)
+    return valor == DestinoEnrutamiento.RECHAZADO_NO_MEDICO.value
+
+# Animaciones de entrada del agente
+
+DURACION_APARICION = 0.7   # lo que tarda cada elemento en aparecer
+PASO_APARICION = 0.12      # pausa entre un elemento y el siguiente
+
+
+def _animacion():
+    main = (
+        '[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"]'
+        ' > [data-testid="stElementContainer"]'
+    )
+    side = '[data-testid="stSidebar"] [data-testid="stElementContainer"]'
+
+    delays_main = "".join(
+        f"{main}:nth-child({i}) {{ animation-delay: {PASO_APARICION * (i - 1):.2f}s; }}\n"
+        for i in range(1, 7)
+    )
+    delays_side = "".join(
+        f"{side}:nth-child({i}) {{ animation-delay: {0.08 * (i - 1):.2f}s; }}\n"
+        for i in range(1, 13)
+    )
+
+    css = f"""
+    @keyframes aparecer {{
+        from {{ opacity: 0; transform: translateY(16px); }}
+        to   {{ opacity: 1; transform: translateY(0); }}
+    }}
+    {main}, {side} {{ animation: aparecer {DURACION_APARICION}s ease-out both; }}
+    {delays_main}
+    {delays_side}
+    @media (prefers-reduced-motion: reduce) {{
+        * {{ animation: none !important; transition: none !important; }}
+    }}
+    """
+
+    # Tras la primera carga se apaga, para que los reruns (botones, tabs, tema)
+    # no repitan la animación.
+    if st.session_state.get("intro_agente_hecha"):
+        css += f"{main}, {side} {{ animation: none !important; }}"
+
+    st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
+
 def _estilos():
     st.markdown(
         """
@@ -135,6 +188,14 @@ def _estilos():
         .badge-hitl {
             background-color: #fef3c7;
             color: #92400e;
+            padding: 4px 12px;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+        .badge-rechazo {
+            background-color: #e5e7eb;
+            color: #374151;
             padding: 4px 12px;
             border-radius: 6px;
             font-weight: 600;
@@ -207,7 +268,7 @@ def _sidebar():
 
         st.divider()
 
-        st.success("🟢 Cohere command-a-vision / command-r-plus")
+        st.success("🟢 Cohere command-a-plus / command-a-vision")
         st.info(
             "📦 OCI Buckets:\n"
             "`procesados/urgentes`\n"
@@ -220,6 +281,11 @@ def _sidebar():
             st.warning(f"⚠️ Pendientes HITL: **{hitl_count}**")
         else:
             st.write("Pendientes HITL: **0**")
+
+        if st.button("🚪 Cerrar sesión", type="primary", use_container_width=True, key="btn_logout"):
+            st.cache_data.clear()  # borra los documentos clínicos cacheados
+            st.session_state.clear()
+            st.rerun()
 
         st.divider()
         st.caption("MediFlow v1.0 — MVP Hackathon")
@@ -238,6 +304,18 @@ def _mostrar_resultado(
             f'<span class="badge-{badge}">{badge_texto}</span>',
             unsafe_allow_html=True,
         )
+
+    if _es_rechazo(resultado):
+        st.warning(
+            resultado.get("mensaje_usuario")
+            or "El archivo no parece ser un documento médico."
+        )
+        st.info(
+            "Documentos que puedes cargar: receta, informe de laboratorio "
+            "o de imágenes, orden de procedimiento, epicrisis, certificado "
+            "médico o ficha de triaje."
+        )
+        return
 
     # ── H5: Decisión (lo más importante: qué se hace con el documento) ──
     st.markdown("##### 🚦 Decisión de Enrutamiento")
@@ -260,6 +338,12 @@ def _mostrar_resultado(
             st.error(f"📣 {notif.get('mensaje', '')}")
     else:
         st.write("Sin decisión de enrutamiento.")
+
+    estado_alerta = (resultado.get("alerta") or {}).get("estado")
+    if estado_alerta == "enviado":
+        st.caption("📧 Aviso enviado por correo.")
+    elif estado_alerta == "error":
+        st.warning("📧 No se pudo enviar el aviso por correo.")
 
     st.divider()
 
@@ -443,7 +527,7 @@ def _tab_ingesta():
     col_input, col_output = st.columns([1, 1], gap="large")
 
     with col_input:
-        st.markdown("#### 1. Seleccioná el método de entrada")
+        st.markdown("#### 1. Selecciona el método de entrada")
 
         metodo = st.radio(
             "Método:",
@@ -467,15 +551,15 @@ def _tab_ingesta():
 
         if metodo == "📎 Subir PDF o Imagen":
             archivo = st.file_uploader(
-                "Seleccioná el documento clínico:",
+                "Selecciona el documento clínico:",
                 type=["pdf", "png", "jpg", "jpeg"],
                 key=f"uploader_{st.session_state.input_key}",
             )
         else:
             texto = st.text_area(
-                "Pegá o escribí el contenido del documento:",
+                "Pega o escribe el contenido del documento:",
                 height=220,
-                placeholder="Ingresá el informe, receta u orden médica...",
+                placeholder="Ingresa el informe, receta u orden médica...",
                 key=f"texto_{st.session_state.input_key}",
             )
 
@@ -521,6 +605,8 @@ def _tab_ingesta():
             st.info("El resultado aparecerá aquí luego de procesar.")
             return
 
+        resultado = None
+
         try:
             doc_id = f"DOC-{int(time.time())}"
 
@@ -538,7 +624,7 @@ def _tab_ingesta():
                     )
             else:
                 if not texto.strip():
-                    st.warning("⚠️ Ingresá un texto primero.")
+                    st.warning("⚠️ Ingresa un texto primero.")
                     return
 
                 with progreso():
@@ -548,29 +634,48 @@ def _tab_ingesta():
                         texto=texto,
                     )
 
-            st.success("✅ Procesamiento completado.")
-
             decision = resultado.get("decision") or {}
             clf = resultado.get("clasificacion") or {}
-            destino = decision.get("destino", "")
-            prioridad = clf.get("nivel_prioridad", "")
 
-            if "Emergencia" in destino or prioridad == "Urgente":
-                badge, badge_texto = "urgente", "🚨 PRIORIDAD CRÍTICA"
-            elif decision.get("requiere_revision_humana"):
-                badge, badge_texto = "hitl", "⚠️ RETENIDO EN AUDITORÍA"
+            if _es_rechazo(resultado):
+                badge, badge_texto = (
+                    "rechazo",
+                    "🚫 NO ES UN DOCUMENTO MÉDICO",
+                )
             else:
-                badge, badge_texto = "rutina", "🟢 FLUJO ESTÁNDAR"
+                st.success("✅ Procesamiento completado.")
+                destino = decision.get("destino", "")
+                prioridad = clf.get("nivel_prioridad", "")
 
-            _mostrar_resultado(resultado, badge=badge, badge_texto=badge_texto)
+                if "Emergencia" in destino or prioridad == "Urgente":
+                    badge, badge_texto = "urgente", "🚨 PRIORIDAD CRÍTICA"
+                elif decision.get("requiere_revision_humana"):
+                    badge, badge_texto = (
+                        "hitl",
+                        "⚠️ RETENIDO EN AUDITORÍA",
+                    )
+                else:
+                    badge, badge_texto = "rutina", "🟢 FLUJO ESTÁNDAR"
 
-            if decision.get("requiere_revision_humana"):
+            _mostrar_resultado(
+                resultado, badge=badge, badge_texto=badge_texto
+            )
+
+            if (
+                decision.get("requiere_revision_humana")
+                and not _es_rechazo(resultado)
+            ):
                 st.session_state.cola_hitl.append(resultado)
 
         finally:
             # Se ejecuta siempre: éxito, error o return temprano
+            etiqueta = (
+                "🔄 Cargar otro documento"
+                if resultado and _es_rechazo(resultado)
+                else "🗑️ Limpiar"
+            )
             espacio_boton.button(
-                "🗑️ Limpiar",
+                etiqueta,
                 on_click=limpiar_entrada,
                 disabled=not hay_contenido,
                 use_container_width=True,
@@ -671,9 +776,13 @@ def _mostrar_original(ruta: str | None, clave: str):
         )
 
 
-def _resolver_expediente(idx: int, doc_id: str, decision: str):
+def _resolver_expediente(doc_id: str, decision: str):
     res = registrar_revision(doc_id, decision)
-    st.session_state.cola_hitl.pop(idx)
+    st.session_state.cola_hitl = [
+        item
+        for item in st.session_state.cola_hitl
+        if item.get("documento_id") != doc_id
+    ]
     if res["status"] == "exito":
         st.session_state.mensaje_hitl = (
             "ok",
@@ -702,7 +811,7 @@ def _tab_hitl():
         st.session_state.cola_hitl = listar_pendientes()
         st.rerun()
 
-    cola = st.session_state.cola_hitl
+    cola = ordenar_cola(st.session_state.cola_hitl)
 
     if not cola:
         st.success("🎉 Sin expedientes pendientes de auditoría.")
@@ -720,6 +829,10 @@ def _tab_hitl():
             )
             st.markdown(f"#### Expediente #{idx + 1} — {paciente}")
             st.caption(doc_id)
+            if decision.get("revision_prioritaria") or str(
+                decision.get("justificacion", "")
+            ).startswith("Posible hallazgo crítico"):
+                st.error("🚨 Revisión prioritaria: posible hallazgo crítico")
 
             col_info, col_accion = st.columns([2, 1])
 
@@ -743,15 +856,16 @@ def _tab_hitl():
                     "Score de Confianza",
                     f"{clf.get('score_confianza', 0):.0%}",
                     "Requiere acción",
+                    delta_color="off",
                 )
 
                 b1, b2 = st.columns(2)
                 with b1:
                     if st.button("✅ Aprobar", key=f"aprobar_{doc_id}"):
-                        _resolver_expediente(idx, doc_id, "aprobado")
+                        _resolver_expediente(doc_id, "aprobado")
                     with b2:
                         if st.button("❌ Rechazar", key=f"rechazar_{doc_id}"):
-                            _resolver_expediente(idx, doc_id, "rechazado")
+                            _resolver_expediente(doc_id, "rechazado")
 
             with st.expander("📎 Documento original"):
                 _mostrar_original(item.get("archivo_original"), doc_id)
@@ -761,8 +875,27 @@ def _tab_hitl():
 
 
 def main():
+    # Puerta de acceso: si se abre el agente directamente (o la sesión no está
+    # autenticada), se muestra primero el login en lugar de ejecutar el agente.
+    if not st.session_state.get("autenticado"):
+        from login_mediflow import vista_login
+
+        vista_login()
+        return
+
+    st.set_page_config(
+        page_title="MediFlow — Triaje Clínico",
+        page_icon="🏥",
+        layout="wide",
+        initial_sidebar_state="expanded",
+    )
+
     _estilos()
-    _inicializar_estado()
+    _animacion()
+    
+    with st.spinner("Cargando MediFlow..."):
+        _inicializar_estado()
+
     _sidebar()
 
     st.title("🏥 MediFlow")
@@ -790,6 +923,7 @@ def main():
     with tab_hitl:
         _tab_hitl()
 
+    st.session_state.intro_agente_hecha = True
 
 if __name__ == "__main__":
     main()

@@ -25,7 +25,7 @@
 
 Puedes acceder directamente a la interfaz de usuario desplegada aquí:
 
-### 👉 🌐 **[Abrir Aplicación - G10 LATAM](https://bring-knitting-champions-such.trycloudflare.com/)** 🌐 👈
+### 👉 🌐 **[Abrir Aplicación - G10 LATAM](https://g10-latam-equipo-40.onrender.com/)** 🌐 👈
 
 </div>
 
@@ -82,7 +82,7 @@ Espacio preconfigurado con los tres flujos reglamentarios del Hackathon para per
 ---
 
 ### 3. Panel de Auditoría Clínica (Human-in-the-Loop)
-Consola de supervisión para el patrón de diseño *Human-in-the-Loop* (HITL)[cite: 2]. Retiene automáticamente cualquier documento cuyo índice de confianza sea inferior a **0.85** o presente inconsistencias estructurales, permitiendo al especialista revisar el motivo de retención, inspeccionar los datos dudosos y autorizar o rechazar el documento con un clic[cite: 2].
+Consola de supervisión para el patrón de diseño *Human-in-the-Loop* (HITL)[cite: 2]. Retiene automáticamente cualquier documento cuyo índice de confianza sea inferior a **0.80**, le falte un campo obligatorio o presente inconsistencias estructurales, permitiendo al especialista revisar el motivo de retención, inspeccionar los datos dudosos y autorizar o rechazar el documento con un clic[cite: 2].
 
 ![Panel Human-in-the-Loop](assets/mediflow_panel_hitl.jpg)
 *Módulo de control de calidad médica para casos derivados a revisión manual.*[cite: 2]
@@ -136,12 +136,16 @@ uv sync
 #    guiándote con el archivo .env.example
 
 # 4. Iniciar la aplicación
-uv run streamlit run streamlit_app.py
+uv run streamlit run inicio_mediflow.py
 ```
+
+#### Alertas por correo
+
+Al terminar cada documento, MediFlow envía un aviso con su ID, tipo, prioridad y destino. El correo no incluye datos del paciente ni diagnóstico. Para activarlo, completa las variables `SMTP_*` y `ALERTA_*` del archivo `.env`, guiándote con `.env.example`.
 
 #### Uso con buckets propios de Oracle Cloud Infrastructure
 
-Para usar tus propios buckets de OCI, genera las credenciales con:
+Puedes usar tus propios buckets de OCI para manejar los datos en la nube, de lo contrario el agente entra en modo simulado y hace todo de manera local. Sigue las instrucciones de .env.example o genera las credenciales de OCI con:
 
 ```bash
 oci setup config

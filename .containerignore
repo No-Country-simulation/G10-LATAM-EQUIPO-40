@@ -26,3 +26,5 @@ imagenes_de_muestra/
 notebook/
 avances/
 assets/
+!assets/mediflow_logo_insignia_animado.svg
+tests/
